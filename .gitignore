@@ -94,4 +94,8 @@ build/
 .centaur/worktrees/
 .centaur/locks/
 .centaur/ai-memory/pending/
+.centaur/chats/
+.centaur/runtime/
+.centaur/config.json
+.centaur/checkpoints/
 
