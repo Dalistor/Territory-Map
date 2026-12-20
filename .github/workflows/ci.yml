@@ -1,0 +1,112 @@
+name: ci
+
+# The merge gate for `main`. Runs on every pull request, checks only the projects
+# the PR touches, and ends in a single job, "CI ok", which is the required status
+# check of the branch protection. Deploys are not here: server.yml and
+# android-release.yml run on `main` and repeat the relevant checks first.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push to the same PR supersedes the run in flight. Nothing here deploys.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect changed projects
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      server: ${{ steps.diff.outputs.server }}
+      admin: ${{ steps.diff.outputs.admin }}
+      app: ${{ steps.diff.outputs.app }}
+      admin_app: ${{ steps.diff.outputs.admin_app }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compare with the base branch
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          server=false; admin=false; app=false; admin_app=false
+          if [ "$EVENT" != "pull_request" ]; then
+            # Manual run: check everything.
+            changed=$(printf 'server/\nadmin/\napp/\nadmin-app/\n')
+          else
+            # Three dots: only what the PR introduced, not what main gained since.
+            changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          fi
+          # A change to the pipeline itself must prove it still runs everywhere.
+          if grep -q '^\.github/workflows/' <<<"$changed"; then
+            changed=$(printf '%s\nserver/\nadmin/\napp/\nadmin-app/\n' "$changed")
+          fi
+          if grep -qE '^(server/|docker/|docker-compose\.yml$)' <<<"$changed"; then server=true; fi
+          if grep -q '^admin/' <<<"$changed"; then admin=true; fi
+          if grep -q '^app/' <<<"$changed"; then app=true; fi
+          if grep -q '^admin-app/' <<<"$changed"; then admin_app=true; fi
+          {
+            echo "server=$server"; echo "admin=$admin"
+            echo "app=$app"; echo "admin_app=$admin_app"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    uses: ./.github/workflows/server-checks.yml
+
+  admin:
+    needs: changes
+    if: needs.changes.outputs.admin == 'true'
+    uses: ./.github/workflows/client-checks.yml
+    with:
+      project: admin
+
+  app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    uses: ./.github/workflows/client-checks.yml
+    with:
+      project: app
+
+  admin-app:
+    needs: changes
+    if: needs.changes.outputs.admin_app == 'true'
+    uses: ./.github/workflows/client-checks.yml
+    with:
+      project: admin-app
+
+  # The one check the branch protection requires. Skipped projects count as
+  # passed; a failure or cancellation anywhere fails it.
+  ci-ok:
+    name: CI ok
+    needs: [changes, server, admin, app, admin-app]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every check to pass or be skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "::error::a required check ended as '$r'"; exit 1 ;;
+            esac
+          done

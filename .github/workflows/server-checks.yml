@@ -1,0 +1,99 @@
+name: server-checks
+
+# Lint, format, migrations and tests of the server against a real PostGIS.
+# Reusable: called by ci.yml on pull requests and by server.yml before every
+# deploy, so the gate that protects `main` is the same one that guards a deploy.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Server lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: server
+
+    services:
+      # The geometric rules are PostGIS predicates, so CI runs against the same
+      # image as development and production -- never a mock.
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: territory
+          POSTGRES_PASSWORD: territory
+          # The image enables the postgis extension in POSTGRES_DB on init; the
+          # test database is created by the step below.
+          POSTGRES_DB: territory_map
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U territory -d territory_map"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+          --health-start-period 20s
+
+    env:
+      DATABASE_URL: postgresql+psycopg://territory:territory@localhost:5432/territory_map
+      TEST_DATABASE_URL: postgresql+psycopg://territory:territory@localhost:5432/territory_map_test
+      # CI-only value. The real secret lives on the VPS, never in this file.
+      JWT_SECRET: ci-only-not-a-real-secret
+      PGPASSWORD: territory
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create the test database with PostGIS
+        # docker-compose.dev.yml does this with an init script mounted into the
+        # container; a service container has no such mount, so it is done here.
+        run: |
+          psql -h localhost -p 5432 -U territory -d territory_map -v ON_ERROR_STOP=1 \
+            -c 'CREATE EXTENSION IF NOT EXISTS postgis'
+          psql -h localhost -p 5432 -U territory -d territory_map -v ON_ERROR_STOP=1 \
+            -c 'CREATE DATABASE territory_map_test'
+          psql -h localhost -p 5432 -U territory -d territory_map_test -v ON_ERROR_STOP=1 \
+            -c 'CREATE EXTENSION IF NOT EXISTS postgis'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.x"
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "server/uv.lock"
+
+      - name: Install dependencies
+        # --frozen fails instead of silently re-resolving a stale lockfile.
+        run: uv sync --frozen --group dev
+
+      - name: Lint (ruff check)
+        run: uv run ruff check .
+
+      - name: Format check (ruff format)
+        run: uv run ruff format --check .
+
+      - name: Apply migrations
+        run: uv run alembic upgrade head
+
+      - name: Tests with coverage
+        run: uv run pytest --cov=app --cov-report=term-missing
+
+      - name: Enforce 100% coverage on app/services/
+        # AGENTS.md sets 100% on the services layer -- that is where every
+        # business rule lives. The overall report above is informational; this
+        # step is the gate that fails the job.
+        run: >-
+          uv run python -m coverage report
+          --include="app/services/*"
+          --show-missing
+          --fail-under=100

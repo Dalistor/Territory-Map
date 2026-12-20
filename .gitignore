@@ -98,4 +98,5 @@ build/
 .centaur/runtime/
 .centaur/config.json
 .centaur/checkpoints/
+.centaur/tool-output/
 
