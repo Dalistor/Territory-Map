@@ -48,7 +48,7 @@ describe('DashboardScreen', () => {
   it('always offers "Abrir mapa", even with no assigned territory, and it opens the full map', async () => {
     const onOpenFullMap = jest.fn()
 
-    render(
+    await render(
       <DashboardScreen
         session={makeSession()}
         apiClient={makeApiClient()}
@@ -65,7 +65,7 @@ describe('DashboardScreen', () => {
       { timeout: 3000 }
     )
 
-    fireEvent.press(screen.getByText('Abrir mapa'))
+    await fireEvent.press(screen.getByText('Abrir mapa'))
 
     expect(onOpenFullMap).toHaveBeenCalled()
   })
@@ -78,7 +78,7 @@ describe('DashboardScreen', () => {
         .mockResolvedValue([makeWorkedTerritory({ name: 'Setor 3', lastWorkedAt })])
     })
 
-    render(
+    await render(
       <DashboardScreen session={makeSession()} apiClient={apiClient} onOpenMap={jest.fn()} onOpenCampaign={jest.fn()} onOpenFullMap={jest.fn()} />
     )
 
@@ -108,7 +108,7 @@ describe('DashboardScreen', () => {
     })
     const onOpenMap = jest.fn()
 
-    render(
+    await render(
       <DashboardScreen
         session={session}
         apiClient={apiClient}
@@ -126,7 +126,7 @@ describe('DashboardScreen', () => {
     )
     expect(screen.queryByText('Setor 8')).toBeNull()
 
-    fireEvent.press(screen.getByText('Ver no mapa'))
+    await fireEvent.press(screen.getByText('Ver no mapa'))
 
     expect(onOpenMap).toHaveBeenCalledWith(assignedTerritory)
   })
@@ -138,7 +138,7 @@ describe('DashboardScreen', () => {
         .mockResolvedValue([makeTerritory({ assignedUser: { id: 'user-2', name: 'João' } })])
     })
 
-    render(
+    await render(
       <DashboardScreen session={makeSession()} apiClient={apiClient} onOpenMap={jest.fn()} onOpenCampaign={jest.fn()} onOpenFullMap={jest.fn()} />
     )
 
@@ -155,7 +155,7 @@ describe('DashboardScreen', () => {
   })
 
   it('shows "Nenhuma quadra trabalhada ainda" instead of an empty list when nothing was worked yet', async () => {
-    render(
+    await render(
       <DashboardScreen session={makeSession()} apiClient={makeApiClient()} onOpenMap={jest.fn()} onOpenCampaign={jest.fn()} onOpenFullMap={jest.fn()} />
     )
 
@@ -175,7 +175,7 @@ describe('DashboardScreen', () => {
       listWorkedTerritories: jest.fn().mockResolvedValue([makeWorkedTerritory()]),
     })
 
-    render(
+    await render(
       <DashboardScreen session={session} apiClient={apiClient} onOpenMap={jest.fn()} onOpenCampaign={jest.fn()} onOpenFullMap={jest.fn()} />
     )
 
@@ -206,7 +206,7 @@ describe('DashboardScreen', () => {
       listWorkHistory: jest.fn().mockResolvedValue(workHistory),
     }
 
-    render(
+    await render(
       <DashboardScreen session={session} apiClient={apiClient} onOpenMap={jest.fn()} onOpenCampaign={jest.fn()} onOpenFullMap={jest.fn()} />
     )
 
@@ -217,7 +217,7 @@ describe('DashboardScreen', () => {
       { timeout: 3000 }
     )
 
-    fireEvent.press(screen.getByText('Histórico'))
+    await fireEvent.press(screen.getByText('Histórico'))
 
     await waitFor(
       () => {
