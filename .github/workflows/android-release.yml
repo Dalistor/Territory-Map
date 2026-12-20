@@ -7,6 +7,10 @@ name: android-release
 # app would still show its users an "update available" prompt. A push that
 # only touches this workflow builds both apps as a check and publishes none.
 # `workflow_dispatch` chooses explicitly (e.g. to republish after a failure).
+#
+# Flow: plan -> checks (lint, types, tests) -> build (one APK per app, uploaded
+# as an artifact) -> publish (that same APK, never rebuilt). The SSH key only
+# exists in the publish job, which runs no third-party code.
 
 on:
   push:
@@ -14,6 +18,7 @@ on:
       - "app/**"
       - "admin-app/**"
       - ".github/workflows/android-release.yml"
+      - ".github/workflows/client-checks.yml"
     branches:
       - main
   workflow_dispatch:
@@ -36,18 +41,21 @@ permissions:
   contents: read
 
 jobs:
-  build-and-deploy:
-    name: Build & Deploy Android APKs
+  plan:
+    name: Decide what to build and publish
     runs-on: ubuntu-latest
-    environment: production
-
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Decide what to build and publish
+      - name: Plan
         id: plan
         env:
           EVENT: ${{ github.event_name }}
@@ -71,14 +79,47 @@ jobs:
             fi
             if grep -q '^app/' <<<"$changed"; then build_app=true; publish_app=true; fi
             if grep -q '^admin-app/' <<<"$changed"; then build_admin=true; publish_admin=true; fi
-            if grep -q '^\.github/workflows/android-release\.yml$' <<<"$changed"; then
+            if grep -qE '^\.github/workflows/(android-release|client-checks)\.yml$' <<<"$changed"; then
               build_app=true; build_admin=true
             fi
           fi
+          list() { local out=(); [ "$1" = true ] && out+=('"app"'); [ "$2" = true ] && out+=('"admin-app"'); local IFS=,; echo "[${out[*]}]"; }
           {
-            echo "build_app=$build_app"; echo "publish_app=$publish_app"
-            echo "build_admin=$build_admin"; echo "publish_admin=$publish_admin"
+            echo "build=$(list "$build_app" "$build_admin")"
+            echo "publish=$(list "$publish_app" "$publish_admin")"
           } | tee -a "$GITHUB_OUTPUT"
+
+  checks:
+    needs: plan
+    if: needs.plan.outputs.build != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.plan.outputs.build) }}
+    uses: ./.github/workflows/client-checks.yml
+    with:
+      project: ${{ matrix.project }}
+
+  build:
+    name: Build ${{ matrix.app }} APK
+    needs: [plan, checks]
+    if: needs.plan.outputs.build != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # APP_KEY lives in this Environment. It is compiled into the APK anyway,
+    # so it is the only secret this job sees; the SSH key stays in `publish`.
+    environment: production
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.build) }}
+    env:
+      APP: ${{ matrix.app }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Check the app key secret
         env:
@@ -97,23 +138,29 @@ jobs:
           echo "VERSION_NAME=1.1.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: "temurin"
           java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            ${{ matrix.app }}/android/*.gradle*
+            ${{ matrix.app }}/android/app/*.gradle*
+            ${{ matrix.app }}/android/gradle/wrapper/gradle-wrapper.properties
 
-      - name: Set up Node.js 20
-        uses: actions/setup-node@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "20"
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
 
-      - name: Build Publisher App APK
+      - name: Build the release APK
         env:
           APP_KEY: ${{ secrets.APP_KEY }}
-        if: steps.plan.outputs.build_app == 'true'
         run: |
           set -euo pipefail
-          cd app
+          cd "$APP"
           cat > .env <<EOF
           API_BASE_URL=https://territorymap.dalistor.com.br
           APP_KEY=$APP_KEY
@@ -122,50 +169,58 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
+          rm -f ../.env
 
-      - name: Build Admin App APK
+      - name: Bundle the APK and its manifest
         env:
-          APP_KEY: ${{ secrets.APP_KEY }}
-        if: steps.plan.outputs.build_admin == 'true'
-        run: |
-          set -euo pipefail
-          cd admin-app
-          cat > .env <<EOF
-          API_BASE_URL=https://territorymap.dalistor.com.br
-          APP_KEY=$APP_KEY
-          EOF
-          npm ci
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
-
-      - name: Prepare Releases Bundle
-        if: steps.plan.outputs.publish_app == 'true' || steps.plan.outputs.publish_admin == 'true'
-        env:
-          PUBLISH_APP: ${{ steps.plan.outputs.publish_app }}
-          PUBLISH_ADMIN: ${{ steps.plan.outputs.publish_admin }}
           CHANGELOG: ${{ inputs.changelog }}
         run: |
           set -euo pipefail
           notes="${CHANGELOG:-Melhorias e correções.}"
           now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          shopt -s nullglob
+          apks=("$APP"/android/app/build/outputs/apk/release/*.apk)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "::error::expected exactly one release APK, found ${#apks[@]}"
+            exit 1
+          fi
           # Same APK name and URL the server already serves for each app.
-          bundle() {
-            local app="$1" source_dir="$2"
-            mkdir -p "releases/$app"
-            cp "$source_dir"/android/app/build/outputs/apk/release/*.apk "releases/$app/$app-release.apk"
-            jq -n --arg app "$app" --argjson code "$VERSION_CODE" --arg name "$VERSION_NAME" \
-              --arg notes "$notes" --arg at "$now" \
-              '{app: $app, version_code: $code, version_name: $name, min_version_code: 1,
-                download_url: "/updates/download/\($app)", apk_filename: "\($app)-release.apk",
-                changelog: $notes, published_at: $at}' > "releases/$app/version.json"
-            cat "releases/$app/version.json"
-          }
-          if [ "$PUBLISH_APP" = "true" ]; then bundle app app; fi
-          if [ "$PUBLISH_ADMIN" = "true" ]; then bundle admin-app admin-app; fi
+          mkdir -p "release/$APP"
+          cp "${apks[0]}" "release/$APP/$APP-release.apk"
+          jq -n --arg app "$APP" --argjson code "$VERSION_CODE" --arg name "$VERSION_NAME" \
+            --arg notes "$notes" --arg at "$now" \
+            '{app: $app, version_code: $code, version_name: $name, min_version_code: 1,
+              download_url: "/updates/download/\($app)", apk_filename: "\($app)-release.apk",
+              changelog: $notes, published_at: $at}' > "release/$APP/version.json"
+          cat "release/$APP/version.json"
+          sha256sum "release/$APP/$APP-release.apk" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the APK artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.app }}
+          path: release/${{ matrix.app }}/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish to the VPS
+    needs: [plan, build]
+    if: needs.plan.outputs.publish != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      PUBLISH: ${{ needs.plan.outputs.publish }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/territory-map' }}
+    steps:
+      - name: Download the APK artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: release
 
       - name: Configure SSH
-        if: steps.plan.outputs.publish_app == 'true' || steps.plan.outputs.publish_admin == 'true'
         env:
           SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
@@ -174,6 +229,12 @@ jobs:
           SSH_PORT: ${{ vars.SSH_PORT || 22 }}
         run: |
           set -euo pipefail
+          for v in SSH_KEY KNOWN_HOSTS SSH_HOST SSH_USER; do
+            if [ -z "${!v}" ]; then
+              echo "::error::$v is empty. Check that it exists in the 'production' Environment."
+              exit 1
+            fi
+          done
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
@@ -196,18 +257,28 @@ jobs:
           EOF
           chmod 600 ~/.ssh/config
 
-      - name: Deploy Releases to VPS
-        if: steps.plan.outputs.publish_app == 'true' || steps.plan.outputs.publish_admin == 'true'
-        env:
-          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/territory-map' }}
+      - name: Publish the releases
         run: |
           set -euo pipefail
-          for app in app admin-app; do
-            [ -d "releases/$app" ] || continue
-            ssh deploy-target "mkdir -p '$DEPLOY_PATH/releases/$app'"
-            # APK first, manifest last: the phones never see a version whose APK is not there yet.
-            scp "releases/$app/$app-release.apk" deploy-target:"$DEPLOY_PATH/releases/$app/"
-            scp "releases/$app/version.json" deploy-target:"$DEPLOY_PATH/releases/$app/"
-            echo "Published $app $VERSION_NAME ($VERSION_CODE)" | tee -a "$GITHUB_STEP_SUMMARY"
+          for app in $(jq -r '.[]' <<<"$PUBLISH"); do
+            src="release/release-$app"
+            dest="$DEPLOY_PATH/releases/$app"
+            test -f "$src/$app-release.apk" && test -f "$src/version.json"
+            ssh deploy-target "mkdir -p '$dest'"
+            # Upload under temporary names, then rename (atomic on the same
+            # filesystem): APK first, manifest last, so a phone never reads a
+            # half-written manifest or a version whose APK is not there yet.
+            scp "$src/$app-release.apk" deploy-target:"$dest/.$app-release.apk.tmp"
+            scp "$src/version.json" deploy-target:"$dest/.version.json.tmp"
+            ssh deploy-target "set -e
+              cd '$dest'
+              chmod 644 .$app-release.apk.tmp .version.json.tmp
+              mv -f .$app-release.apk.tmp $app-release.apk
+              mv -f .version.json.tmp version.json"
+            version=$(jq -r '.version_name + " (" + (.version_code|tostring) + ")"' "$src/version.json")
+            echo "Published $app $version" | tee -a "$GITHUB_STEP_SUMMARY"
           done
-          ssh deploy-target "chmod -R 755 '$DEPLOY_PATH/releases'"
+
+      - name: Remove credentials from the runner
+        if: always()
+        run: rm -f ~/.ssh/id_deploy ~/.ssh/config ~/.ssh/known_hosts

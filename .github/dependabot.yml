@@ -1,0 +1,14 @@
+# Keeps the SHA-pinned actions in .github/workflows current, including their
+# security fixes. One grouped PR per week; ci.yml validates it like any other.
+#
+# npm (admin, app, admin-app) and uv (server) are left out on purpose for now:
+# React Native and Electron upgrades are not drop-in. See .centaur/ops/README.md.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

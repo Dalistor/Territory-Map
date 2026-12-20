@@ -1,0 +1,64 @@
+name: client-checks
+
+# Lint, type check and tests of one TypeScript client (admin, app or admin-app).
+# Reusable: called by ci.yml on pull requests and by android-release.yml before
+# an APK is built, so nothing is published without the same checks a PR passes.
+
+on:
+  workflow_call:
+    inputs:
+      project:
+        description: "Client directory: admin, app or admin-app"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ inputs.project }} lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: ${{ inputs.project }}
+
+    env:
+      # Tests and type checks never launch Electron; skipping the ~100 MB binary
+      # keeps the admin install fast. No effect on the React Native projects.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        # app/ and admin-app/ declare `node >= 22.11.0` in package.json.
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ${{ inputs.project }}/package-lock.json
+
+      - name: Install dependencies
+        # npm ci fails when package-lock.json is out of sync with package.json.
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        # app/ has no `typecheck` script; its README uses `npx tsc --noEmit`.
+        run: |
+          if node -e "process.exit(require('./package.json').scripts.typecheck ? 0 : 1)"; then
+            npm run typecheck
+          else
+            npx tsc --noEmit
+          fi
+
+      - name: Test
+        run: npm test
