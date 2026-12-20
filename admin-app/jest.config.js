@@ -10,4 +10,8 @@ module.exports = {
   // Native modules replaced by mocks -- see jest.setup.js for why each one is
   // global rather than per-test.
   setupFiles: ['<rootDir>/jest.setup.js'],
+  // The first test of a screen suite pays the cold-start cost (transform +
+  // React Native preset) and overran Jest's 5 s default on a CI runner,
+  // failing a release check with no code change.
+  testTimeout: 15000,
 };
