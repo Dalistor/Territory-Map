@@ -199,7 +199,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.app }}
-          path: release/${{ matrix.app }}/
+          # Upload `release/` (holding only this app's folder) so the artifact
+          # keeps the `<app>/` prefix and publish finds `release/<app>/...`
+          # however many artifacts it downloads.
+          path: release/
           if-no-files-found: error
           retention-days: 30
 
@@ -219,6 +222,11 @@ jobs:
         with:
           pattern: release-*
           path: release
+          # Without merging, a lone artifact is extracted straight into
+          # `release/` (no `release-<app>/` folder), but two land in
+          # subfolders. Each artifact carries its `<app>/` prefix, so merging
+          # yields `release/<app>/` in both cases.
+          merge-multiple: true
 
       - name: Configure SSH
         env:
@@ -261,9 +269,14 @@ jobs:
         run: |
           set -euo pipefail
           for app in $(jq -r '.[]' <<<"$PUBLISH"); do
-            src="release/release-$app"
+            src="release/$app"
             dest="$DEPLOY_PATH/releases/$app"
-            test -f "$src/$app-release.apk" && test -f "$src/version.json"
+            # `a && b` does not trip `set -e` when `a` fails; check explicitly.
+            if [ ! -f "$src/$app-release.apk" ] || [ ! -f "$src/version.json" ]; then
+              echo "::error::$app: APK or version.json missing under $src"
+              find release -type f
+              exit 1
+            fi
             ssh deploy-target "mkdir -p '$dest'"
             # Upload under temporary names, then rename (atomic on the same
             # filesystem): APK first, manifest last, so a phone never reads a
