@@ -33,6 +33,13 @@ vi.mock('../map/AssignmentsMap', () => ({
   )
 }))
 
+// No canvas in jsdom: the picture itself is checked by hand, here only the flow.
+const generateTerritoryImage = vi.hoisted(() => vi.fn())
+vi.mock('../map/territoryImage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../map/territoryImage')>()),
+  generateTerritoryImage
+}))
+
 function makeTerritory(overrides: Partial<Territory> = {}): Territory {
   return {
     id: 'territory-1',
@@ -149,7 +156,8 @@ function makeApi(overrides: DeepPartialIpcApi = {}): IpcApi {
     geo: {
       geocodeCity: vi.fn(),
       ...overrides.geo
-    }
+    },
+    territoryImage: { copy: vi.fn(), save: vi.fn() }
   }
 }
 
@@ -486,6 +494,33 @@ describe('DesignationsScreen assignment history panel', () => {
     // `assignedUser` projection changed on the server.
     await waitFor(() => expect(listFor).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(listWithBlocks).toHaveBeenCalledTimes(2))
+  })
+
+  it('offers to share the map after designating, copies it, and refuses to copy an incomplete one', async () => {
+    const png = new Uint8Array([1, 2, 3])
+    generateTerritoryImage.mockResolvedValueOnce(png).mockRejectedValueOnce(new Error('tile'))
+    const copy = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('api', {
+      ...apiWithHistory(),
+      territoryImage: { copy, save: vi.fn() }
+    })
+    const user = userEvent.setup()
+
+    const panel = await openPanel()
+    await user.selectOptions(
+      await within(panel).findByRole('combobox', { name: 'Publicador' }),
+      await within(panel).findByRole('option', { name: 'Ana' })
+    )
+    await user.click(within(panel).getByRole('button', { name: /^designar publicador$/i }))
+    await answerConfirm(user, true)
+
+    await user.click(await within(panel).findByRole('button', { name: 'Copiar imagem' }))
+    await waitFor(() => expect(copy).toHaveBeenCalledWith(png))
+    expect(await within(panel).findByText(/imagem copiada/i)).toBeInTheDocument()
+
+    await user.click(within(panel).getByRole('button', { name: 'Copiar imagem' }))
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(/verifique a conexão/i)
+    expect(copy).toHaveBeenCalledTimes(1)
   })
 
   it('warns that the current assignment will be closed today before designating someone else', async () => {

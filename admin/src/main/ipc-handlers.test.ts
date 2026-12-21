@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -244,6 +244,61 @@ describe('export:s13tDocx', () => {
         filters: [{ name: 'Documento Word', extensions: ['docx'] }]
       })
     )
+  })
+})
+
+describe('territoryImage', () => {
+  const PNG = new Uint8Array([137, 80, 78, 71])
+
+  it('returns null and writes nothing when the admin cancels the save dialog', async () => {
+    const chosenPath = join(workDir, 'territorio.png')
+    const dialog: SaveDialog = {
+      showSaveDialog: vi.fn(async () => ({ canceled: true, filePath: chosenPath }))
+    }
+    registerIpcHandlers({ session: fakeSession(), api: fakeApi(), geocoder: fakeGeocoder, dialog })
+
+    await expect(invoke(IPC_CHANNELS.territoryImageSave, PNG, 'territorio.png')).resolves.toBeNull()
+    expect(existsSync(chosenPath)).toBe(false)
+  })
+
+  it('writes the PNG to the chosen path and returns it when the admin confirms', async () => {
+    const chosenPath = join(workDir, 'territorio.png')
+    const showSaveDialog: SaveDialog['showSaveDialog'] = vi.fn(async () => ({
+      canceled: false,
+      filePath: chosenPath
+    }))
+    registerIpcHandlers({
+      session: fakeSession(),
+      api: fakeApi(),
+      geocoder: fakeGeocoder,
+      dialog: { showSaveDialog }
+    })
+
+    await expect(invoke(IPC_CHANNELS.territoryImageSave, PNG, 'territorio.png')).resolves.toBe(
+      chosenPath
+    )
+    expect(readFileSync(chosenPath)).toEqual(Buffer.from(PNG))
+    expect(showSaveDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Salvar imagem do território',
+        defaultPath: 'territorio.png',
+        filters: [{ name: 'Imagem PNG', extensions: ['png'] }]
+      })
+    )
+  })
+
+  it('puts the PNG on the injected clipboard', async () => {
+    const writePng = vi.fn()
+    registerIpcHandlers({
+      session: fakeSession(),
+      api: fakeApi(),
+      geocoder: fakeGeocoder,
+      dialog: { showSaveDialog: vi.fn() },
+      clipboard: { writePng }
+    })
+
+    await expect(invoke(IPC_CHANNELS.territoryImageCopy, PNG)).resolves.toBeUndefined()
+    expect(writePng).toHaveBeenCalledWith(Buffer.from(PNG))
   })
 })
 

@@ -2580,6 +2580,27 @@ label.field-checkbox {
   margin-top: 4px;
 }
 
+.share-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 8px 24px 0;
+  padding: 8px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  font-size: 0.875rem;
+}
+
+.share-strip-highlight {
+  border-color: var(--color-primary, #155fc0);
+  background: #eaf1ff;
+}
+
+.share-strip-text {
+  font-weight: 600;
+}
+
 .summary-breakdown {
   display: flex;
   flex-wrap: wrap;

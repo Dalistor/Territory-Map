@@ -100,7 +100,8 @@ function fakeApi(
       setPublishers: vi.fn(),
       complete: vi.fn()
     },
-    geo: { geocodeCity: vi.fn() }
+    geo: { geocodeCity: vi.fn() },
+    territoryImage: { copy: vi.fn(), save: vi.fn() }
   }
 }
 

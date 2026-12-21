@@ -58,11 +58,22 @@ export interface SaveDialog {
   }): Promise<{ canceled: boolean; filePaths: string[] }>
 }
 
+/**
+ * The slice of Electron's `clipboard` used for the territory image. Injected
+ * for the same reason as `SaveDialog`: the tests never touch the real
+ * clipboard.
+ */
+export interface ImageClipboard {
+  writePng(png: Buffer): void
+}
+
 export interface RegisterIpcHandlersOptions {
   readonly session: Session
   readonly api: ApiClient
   readonly geocoder: Geocoder
   readonly dialog: SaveDialog
+  /** Optional, like `dialog.showOpenDialog`: a handler that needs it fails loudly when it is missing. */
+  readonly clipboard?: ImageClipboard
 }
 
 /** `designacoes-2026-08-18.xlsx` — the name the save dialog opens with. */
@@ -138,7 +149,8 @@ export function registerIpcHandlers({
   session,
   api,
   geocoder,
-  dialog
+  dialog,
+  clipboard
 }: RegisterIpcHandlersOptions): void {
   // The list endpoint does not carry blocks, so the detail of each territory
   // has to be fetched separately. Shared by the `territoriesListWithBlocks`
@@ -357,6 +369,28 @@ export function registerIpcHandlers({
   }
 
   handle(IPC_CHANNELS.exportS13TDocx, exportS13TDocxHandler)
+
+  handle(IPC_CHANNELS.territoryImageCopy, async (png: Uint8Array): Promise<void> => {
+    if (!clipboard) {
+      throw new Error('clipboard is not available')
+    }
+    clipboard.writePng(Buffer.from(png))
+  })
+
+  handle(
+    IPC_CHANNELS.territoryImageSave,
+    async (png: Uint8Array, suggestedFileName: string): Promise<string | null> => {
+      const { canceled, filePath } = await dialog.showSaveDialog({
+        title: 'Salvar imagem do território',
+        defaultPath: suggestedFileName,
+        filters: [{ name: 'Imagem PNG', extensions: ['png'] }]
+      })
+      if (canceled || filePath === undefined || filePath === '') return null
+
+      await writeFile(filePath, png)
+      return filePath
+    }
+  )
 
   handle(IPC_CHANNELS.importS13TSelectAndPreview, async (): Promise<S13TImportPreview | null> => {
     if (!dialog.showOpenDialog) {

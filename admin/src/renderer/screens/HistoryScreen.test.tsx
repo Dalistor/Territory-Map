@@ -82,7 +82,8 @@ function makeApi(overrides: DeepPartialIpcApi = {}): IpcApi {
       complete: vi.fn(),
       ...overrides.campaigns
     },
-    geo: { geocodeCity: vi.fn(), ...overrides.geo }
+    geo: { geocodeCity: vi.fn(), ...overrides.geo },
+    territoryImage: { copy: vi.fn(), save: vi.fn() }
   }
 }
 

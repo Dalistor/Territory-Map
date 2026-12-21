@@ -5,7 +5,7 @@
 // opens the window. No business rule lives here — this file only assembles
 // the pieces the other tasks already built and tested.
 
-import { app, shell, BrowserWindow, dialog, safeStorage } from 'electron'
+import { app, shell, BrowserWindow, clipboard, dialog, nativeImage, safeStorage } from 'electron'
 import { join } from 'path'
 import { config as loadEnv } from 'dotenv'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
@@ -117,7 +117,15 @@ app.whenReady().then(() => {
   })
   const session = createSession({ api, store: credentialsStore })
   const geocoder = createGeocoder()
-  registerIpcHandlers({ session, api, geocoder, dialog })
+  registerIpcHandlers({
+    session,
+    api,
+    geocoder,
+    dialog,
+    clipboard: {
+      writePng: (png) => clipboard.writeImage(nativeImage.createFromBuffer(png))
+    }
+  })
 
   createWindow()
 

@@ -96,6 +96,11 @@ const api: IpcApi = {
   },
   geo: {
     geocodeCity: (city: string) => ipcRenderer.invoke(IPC_CHANNELS.geoGeocodeCity, city)
+  },
+  territoryImage: {
+    copy: (png: Uint8Array) => ipcRenderer.invoke(IPC_CHANNELS.territoryImageCopy, png),
+    save: (png: Uint8Array, suggestedFileName: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.territoryImageSave, png, suggestedFileName)
   }
 }
 

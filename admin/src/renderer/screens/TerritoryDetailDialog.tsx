@@ -24,6 +24,11 @@ import {
 import { parseIpcError } from '../../shared/ipc-error'
 import { blockColorCategory, type BlockColorCategory } from '../map/blockColor'
 import { TerritoryMap } from '../map/TerritoryMap'
+import {
+  generateTerritoryImage,
+  suggestedImageFileName,
+  type TerritoryImageGenerator
+} from '../map/territoryImage'
 import { Dialog } from '../components/Dialog'
 import { useConfirm, type ConfirmRequest } from '../components/ConfirmDialog'
 import { ErrorNotice } from '../components/ErrorNotice'
@@ -96,6 +101,8 @@ export interface TerritoryDetailDialogProps {
   /** Overridable so a test can pin what counts as "today". */
   readonly now?: Date
   readonly initialTab?: DetailTab
+  /** Overridable so a test can skip the canvas and the tile downloads. */
+  readonly generateImage?: TerritoryImageGenerator
   readonly onClose: () => void
   /** Reloads the caller's territory list; every write here changes it. */
   readonly onChanged: () => Promise<void>
@@ -106,6 +113,7 @@ export function TerritoryDetailDialog({
   fallbackCenter,
   now,
   initialTab = 'blocks',
+  generateImage = generateTerritoryImage,
   onClose,
   onChanged
 }: TerritoryDetailDialogProps): React.JSX.Element {
@@ -122,6 +130,12 @@ export function TerritoryDetailDialog({
   const [actionError, setActionError] = useState<string | null>(null)
   const [isActionPending, setIsActionPending] = useState(false)
   const actionInFlight = useRef(false)
+  // Sharing the map of the designation in force (WhatsApp). `highlightShare`
+  // is set by a successful designation and calls attention to the action.
+  const [highlightShare, setHighlightShare] = useState(false)
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false)
+  const [shareError, setShareError] = useState<string | null>(null)
+  const [shareNotice, setShareNotice] = useState<string | null>(null)
 
   const [editing, setEditing] = useState<Assignment | null>(null)
   const [editPublisherId, setEditPublisherId] = useState('')
@@ -209,6 +223,9 @@ export function TerritoryDetailDialog({
     const run = async (): Promise<void> => {
       await window.api.assignments.designate(territoryId, publisherId)
       setSelectedPublisherId('')
+      setHighlightShare(true)
+      setShareError(null)
+      setShareNotice(null)
       await reloadAfterAction()
     }
     // Only replacing somebody is destructive enough to ask about: the current
@@ -237,6 +254,51 @@ export function TerritoryDetailDialog({
         await reloadAfterAction()
       }
     )
+  }
+
+  /**
+   * Builds the PNG and hands it to the main process. Nothing is copied or
+   * saved unless the whole image was generated: a map with missing tiles
+   * must not be sent to a dirigente.
+   */
+  async function shareImage(mode: 'copy' | 'save'): Promise<void> {
+    if (openIndividual === undefined || isGeneratingImage) return
+    setIsGeneratingImage(true)
+    setShareError(null)
+    setShareNotice(null)
+    let png: Uint8Array
+    try {
+      png = await generateImage({
+        territoryName: territory.name,
+        boundary: territory.boundary,
+        blocks: territory.blocks,
+        leaderName: assignmentHolderName(openIndividual),
+        startedAt: openIndividual.startedAt
+      })
+    } catch {
+      setShareError(
+        'Não foi possível gerar a imagem. Verifique a conexão com a internet e tente de novo. ' +
+          'A designação não foi afetada.'
+      )
+      setIsGeneratingImage(false)
+      return
+    }
+    try {
+      if (mode === 'copy') {
+        await window.api.territoryImage.copy(png)
+        setShareNotice('Imagem copiada — cole na conversa do WhatsApp com Ctrl/Cmd+V.')
+      } else {
+        const path = await window.api.territoryImage.save(
+          png,
+          suggestedImageFileName(territory.name)
+        )
+        if (path !== null) setShareNotice(`Imagem salva em ${path}.`)
+      }
+    } catch (error) {
+      setShareError(errorMessage(error))
+    } finally {
+      setIsGeneratingImage(false)
+    }
   }
 
   const deleteAssignment = (assignment: Assignment): Promise<void> =>
@@ -430,6 +492,39 @@ export function TerritoryDetailDialog({
           )}
         </div>
       </section>
+
+      {hasLoaded && openIndividual !== undefined && activeCampaign === undefined && (
+        <section
+          className={`share-strip${highlightShare ? ' share-strip-highlight' : ''}`}
+          aria-label="Compartilhar designação"
+        >
+          <span className="share-strip-text">
+            {highlightShare
+              ? `Designado a ${assignmentHolderName(openIndividual)}. Envie o mapa a ele:`
+              : 'Enviar o mapa do território ao dirigente:'}
+          </span>
+          <button
+            type="button"
+            className="button-small"
+            disabled={isGeneratingImage}
+            onClick={() => void shareImage('copy')}
+          >
+            Copiar imagem
+          </button>
+          <button
+            type="button"
+            className="button-small"
+            disabled={isGeneratingImage}
+            onClick={() => void shareImage('save')}
+          >
+            <Icon name="download" />
+            Salvar imagem…
+          </button>
+          {isGeneratingImage && <span role="status">Gerando imagem…</span>}
+          {shareNotice !== null && <span role="status">{shareNotice}</span>}
+          {shareError !== null && <span role="alert">{shareError}</span>}
+        </section>
+      )}
 
       {loadError !== null && (
         <ErrorNotice

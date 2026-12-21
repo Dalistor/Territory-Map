@@ -180,7 +180,8 @@ function fakeApi(overrides: DeepPartialIpcApi = {}): IpcApi {
     geo: {
       geocodeCity: vi.fn().mockResolvedValue(null),
       ...overrides.geo
-    }
+    },
+    territoryImage: { copy: vi.fn(), save: vi.fn() }
   }
 }
 

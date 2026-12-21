@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "id": "compartilhar-designacao",
+  "version": 1,
+  "title": "Compartilhar a imagem do território designado",
+  "scope": "master",
+  "status": "approved",
+  "intent": "Logo depois de designar um território a um dirigente, o responsável gera uma imagem do território, com o mapa, as quadras numeradas, o número e o nome do território, o dirigente e a data, e a envia pelo WhatsApp a quem não usa o app. No app admin Android, pela folha de compartilhamento; no admin desktop, copiando para a área de transferência ou salvando em PNG.",
+  "extends": [],
+  "boundaries": [
+    "Sem mudança no servidor, no banco ou na API: a imagem é composta no cliente com os dados que ele já carrega",
+    "Compartilhar não altera a designação: a designação já foi gravada antes, e falhar ao gerar ou compartilhar a imagem não a desfaz",
+    "A imagem não leva credenciais, IDs internos, código de acesso nem dados de outros publicadores; só o que está descrito em SHR-02",
+    "Tiles do OSM: só os necessários para o enquadramento da imagem, pela mesma URL e User-Agent identificado já usados para exibir o mapa, sem download em massa; a imagem traz a atribuição '© OpenStreetMap'",
+    "admin desktop: o renderer só fala com window.api; área de transferência e gravação de arquivo ficam no main, expostas 1:1 pelo preload conforme shared/ipc-contract.ts",
+    "admin-app: presentation -> domain <- data; domain/ continua puro (sem React Native), e o cálculo de enquadramento e do texto da legenda fica em domain/",
+    "Sem pacote compartilhado entre admin/ e admin-app/",
+    "O arquivo temporário da imagem no Android fica no diretório de cache do app, nunca em armazenamento público",
+    "Campanhas ficam fora: compartilhar vale só para a designação individual"
+  ],
+  "autonomy": [
+    "Técnica de composição da imagem (canvas, captura de view, snapshot do MapLibre ou janela offscreen), desde que atenda SHR-02",
+    "Escolha de dependência nativa no admin-app para capturar e compartilhar a imagem, limitada a esse fim e compatível com React Native 0.87",
+    "Layout, tamanho em pixels, cores e tipografia da imagem, seguindo DESIGN.md e UX-CONTRACT.md",
+    "Nomes de componentes, canais IPC e funções, dentro das convenções do AGENTS.md",
+    "Textos de interface dos botões e mensagens, desde que digam o que fazer em caso de falha"
+  ],
+  "decisions": [],
+  "rules": [
+    {
+      "id": "SHR-01",
+      "kind": "functional",
+      "description": "Assim que a designação individual de um território é gravada com sucesso, o admin desktop e o app admin Android oferecem a ação de compartilhar a imagem do território. A mesma ação também fica disponível no detalhe do território enquanto a designação individual estiver aberta, para reenviar.",
+      "acceptance": [
+        "Depois de designar pelo detalhe do território no desktop, pelo painel de designação ou pela folha de designação rápida no app admin, aparece a ação de compartilhar sem precisar navegar",
+        "Território livre, ou em campanha ativa, não oferece a ação",
+        "Se a designação falhar, a ação não aparece e a mensagem de erro atual continua"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "SHR-02",
+      "kind": "functional",
+      "description": "A imagem é um PNG com o mapa OSM enquadrando o território inteiro, o contorno do território, as quadras desenhadas com seus números, e um cabeçalho com o número e o nome do território, o nome do dirigente e a data de início da designação (dd/mm/aaaa).",
+      "acceptance": [
+        "Todas as quadras do território aparecem na imagem com o número legível, e nenhuma fica cortada pela borda",
+        "O cabeçalho mostra o número e o nome do território, 'Dirigente: <nome>' e a data de início da designação aberta",
+        "A atribuição '© OpenStreetMap' aparece na imagem",
+        "Território sem número no nome usa só o nome, sem quebrar"
+      ],
+      "depends_on": [
+        "compartilhar-designacao/SHR-01"
+      ]
+    },
+    {
+      "id": "SHR-03",
+      "kind": "functional",
+      "description": "No admin desktop, compartilhar oferece 'Copiar imagem', que põe o PNG na área de transferência para colar com Ctrl/Cmd+V no WhatsApp, e 'Salvar imagem…', que grava o PNG onde o usuário escolher.",
+      "acceptance": [
+        "Depois de 'Copiar imagem', colar numa conversa do WhatsApp Web ou Desktop anexa a imagem, e a tela confirma que a imagem foi copiada",
+        "'Salvar imagem…' abre o diálogo do sistema com um nome sugerido que traz o número ou o nome do território; cancelar não grava nada nem mostra erro"
+      ],
+      "depends_on": [
+        "compartilhar-designacao/SHR-02"
+      ]
+    },
+    {
+      "id": "SHR-04",
+      "kind": "functional",
+      "description": "No app admin Android, compartilhar abre a folha de compartilhamento do sistema com o PNG anexado, e o WhatsApp aparece entre os destinos quando está instalado.",
+      "acceptance": [
+        "Escolher o WhatsApp na folha abre a conversa com a imagem anexada",
+        "Fechar a folha sem escolher nada volta à tela sem erro"
+      ],
+      "depends_on": [
+        "compartilhar-designacao/SHR-02"
+      ]
+    },
+    {
+      "id": "SHR-05",
+      "kind": "non_functional",
+      "description": "Falha ao gerar a imagem, como falta de rede para os tiles, avisa o usuário com uma mensagem que diz o que fazer e não compartilha imagem incompleta; a designação continua gravada.",
+      "acceptance": [
+        "Sem rede, tocar em compartilhar mostra uma mensagem pedindo para tentar de novo com conexão, e nenhuma imagem é enviada, copiada ou salva",
+        "Depois da falha, a designação aparece normalmente no cartão S-13"
+      ],
+      "depends_on": [
+        "compartilhar-designacao/SHR-02"
+      ]
+    }
+  ],
+  "specification": {
+    "actors": [
+      "Responsável pelos territórios (admin desktop)",
+      "Responsável pelos territórios em campo (app admin Android)",
+      "Dirigente sem o app, que recebe a imagem pelo WhatsApp"
+    ],
+    "exclusions": [
+      "Envio automático pelo WhatsApp ou integração com a API do WhatsApp",
+      "Compartilhar a imagem de campanha",
+      "Geração da imagem no servidor",
+      "Compartilhar pelo app do publicador"
+    ],
+    "use_cases": [
+      {
+        "id": "UC-01",
+        "title": "Designar e enviar o território pelo WhatsApp",
+        "actor": "Responsável pelos territórios (admin desktop)",
+        "preconditions": [
+          "Admin autenticado",
+          "Território com quadras e publicador ativo"
+        ],
+        "main_flow": [
+          "Designar o território ao dirigente",
+          "Tocar em compartilhar",
+          "No Android, escolher o WhatsApp na folha; no desktop, copiar a imagem e colar na conversa, ou salvá-la",
+          "Enviar ao dirigente"
+        ],
+        "alternatives": [
+          "Sem rede para os tiles: avisar e não compartilhar",
+          "Reenviar depois pelo detalhe do território enquanto a designação estiver aberta"
+        ],
+        "postconditions": [
+          "Dirigente recebe a imagem com o território, as quadras numeradas, o nome dele e a data",
+          "Designação gravada, sem alteração pelo compartilhamento"
+        ],
+        "rules": [
+          "SHR-01",
+          "SHR-02",
+          "SHR-03",
+          "SHR-04",
+          "SHR-05"
+        ]
+      }
+    ],
+    "data_model": {
+      "entities": [],
+      "relationships": []
+    }
+  },
+  "approval": {
+    "by": "Dalistor",
+    "at": "2026-12-21T13:30:53+00:00",
+    "reference": "centaur-tui:sha256:648ce5e56488745471c4cfc9c9dc957bdbc0bc1c461016eaea0e551c10fe32bc"
+  }
+}

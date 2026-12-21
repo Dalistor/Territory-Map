@@ -160,7 +160,9 @@ export const IPC_CHANNELS = {
   workLogsListFor: 'workLogs:listFor',
   workLogsDelete: 'workLogs:delete',
   workLogsMarkWorked: 'workLogs:markWorked',
-  geoGeocodeCity: 'geo:geocodeCity'
+  geoGeocodeCity: 'geo:geocodeCity',
+  territoryImageCopy: 'territoryImage:copy',
+  territoryImageSave: 'territoryImage:save'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]
@@ -337,5 +339,19 @@ export interface IpcApi {
      * server, so there is no token to attach and no 401 to retry.
      */
     geocodeCity(city: string): Promise<LatLng | null>
+  }
+  /**
+   * The territory map image, rendered by the renderer as PNG bytes. Both
+   * operations take the bytes as they are; the main process owns the system
+   * clipboard and the save dialog.
+   */
+  readonly territoryImage: {
+    /** Puts the PNG on the system clipboard. */
+    copy(png: Uint8Array): Promise<void>
+    /**
+     * Asks where to save the PNG and writes it there. Resolves with the path
+     * it was saved to, or `null` when the admin dismissed the dialog.
+     */
+    save(png: Uint8Array, suggestedFileName: string): Promise<string | null>
   }
 }

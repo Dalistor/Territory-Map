@@ -72,7 +72,8 @@ function fakeApi(overrides: Partial<IpcApi['session']> = {}): IpcApi {
     },
     geo: {
       geocodeCity: vi.fn()
-    }
+    },
+    territoryImage: { copy: vi.fn(), save: vi.fn() }
   }
 }
 
