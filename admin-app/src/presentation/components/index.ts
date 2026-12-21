@@ -16,3 +16,5 @@ export type {
   QueryStateKind,
   QueryStateProps,
 } from './QueryControls';
+export { ShareImageAction, SHARE_IMAGE_ERROR_MESSAGE } from './ShareImageAction';
+export type { ShareImageActionProps } from './ShareImageAction';

@@ -35,6 +35,8 @@ import type {
   Publisher,
   Territory,
 } from '../../domain/models';
+import type { TerritoryImagePlan } from '../../domain/territoryImage';
+import { SHARE_IMAGE_ERROR_MESSAGE } from '../components';
 
 // The combined panel opens the date picker, which is a native module.
 jest.mock('@react-native-community/datetimepicker', () => {
@@ -216,8 +218,12 @@ async function pressTerritoryPublisher(name: string): Promise<void> {
   await press(options[options.length - 1]);
 }
 
-function renderScreen(api: FakeApi, session = makeSession()) {
-  return render(<DesignationsScreen api={api} session={session} />);
+function renderScreen(
+  api: FakeApi,
+  session = makeSession(),
+  imageSharer?: { share: jest.Mock },
+) {
+  return render(<DesignationsScreen api={api} session={session} imageSharer={imageSharer} />);
 }
 
 async function showMap(): Promise<void> {
@@ -1215,6 +1221,36 @@ describe('DesignationsScreen', () => {
     expect(api.designate).toHaveBeenCalledWith('free', 'publisher-1');
     await waitFor(() => expect(api.listTerritoriesWithBlocks).toHaveBeenCalledTimes(2));
     expect(await screen.findByText('Vila - N2 designado a Ana.')).toBeOnTheScreen();
+  });
+
+  it('offers to share the picture right after a quick designation', async () => {
+    const free = makeTerritory({
+      id: 'free',
+      name: 'Vila - N2',
+      boundary: [
+        { lat: -23.5, lng: -46.6 },
+        { lat: -23.5, lng: -46.59 },
+        { lat: -23.51, lng: -46.59 },
+      ],
+    });
+    const api = makeApi({
+      listTerritoriesWithBlocks: jest.fn(async () => [free]),
+      listPublishers: jest.fn(async () => [makePublisher('publisher-1', 'Ana')]),
+    });
+    const share = jest.fn(async (_plan: TerritoryImagePlan) => undefined);
+    await renderScreen(api, makeSession(), { share });
+
+    await press(await screen.findByLabelText('Designar Vila - N2'));
+    await press(await screen.findByTestId('quick-designate-publisher-1'));
+    await press(screen.getByRole('button', { name: 'Designar publicador' }));
+
+    await press(await screen.findByRole('button', { name: 'Compartilhar imagem' }));
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(share.mock.calls[0][0]).toMatchObject({ header: { leader: 'Dirigente: Ana' } });
+
+    share.mockRejectedValueOnce(new Error('TILE_ERROR'));
+    await press(screen.getByRole('button', { name: 'Compartilhar imagem' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(SHARE_IMAGE_ERROR_MESSAGE);
   });
 
   it('keeps the sheet open and says why when the designation is refused', async () => {

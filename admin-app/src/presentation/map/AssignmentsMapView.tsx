@@ -61,6 +61,7 @@ import {
   territoriesBounds,
   territoryMapFeatures,
 } from '../../domain/territoryMap';
+import { OSM_USER_AGENT } from '../../data/territory-image-sharer';
 import { colors, radius, spacing } from '../theme';
 import { MapStatusLegend } from './MapStatusLegend';
 
@@ -75,17 +76,6 @@ function blockLabelInk(fill: string): string {
 
 const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
-
-/**
- * Identifies this app to OSM's tile servers, as their usage policy requires.
- * `@maplibre/maplibre-react-native@11` has no per-source "user agent" prop on
- * `RasterSource` -- the mechanism this version offers is
- * `TransformRequestManager.addHeader`, which rewrites a header on every request
- * matching the given host. Same approach, and same caveat, as the publisher
- * app's map.
- */
-const OSM_USER_AGENT =
-  'TerritoryMapAdmin/1.0 (+https://github.com/dalistor/territory-map)';
 
 /** Zoom used when there is no territory to fit the camera to. */
 const FALLBACK_ZOOM = 4;

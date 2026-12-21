@@ -9,6 +9,8 @@ import {
   within,
 } from '@testing-library/react-native';
 import type { Assignment, Publisher, Territory } from '../../domain/models';
+import type { TerritoryImagePlan } from '../../domain/territoryImage';
+import { SHARE_IMAGE_ERROR_MESSAGE } from '../components';
 import { ApiError } from '../../data/api-client';
 import { formatDate } from './BlockWorkSection';
 import { AssignmentPanel, campaignLockMessage } from './AssignmentPanel';
@@ -836,5 +838,48 @@ describe('AssignmentPanel', () => {
     await fireEvent.press(screen.getByText('Designar publicador'));
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(detail));
+  });
+  it('oferece compartilhar a imagem da designação em vigor e avisa quando a geração falha', async () => {
+    const startedAt = new Date('2026-02-03T09:00:00Z');
+    const api = makeApi({
+      listAssignments: jest.fn(async () => [
+        makeAssignment({ publisher: { id: 'pub-9', name: 'Bruno' }, startedAt }),
+      ]),
+    });
+    const share = jest.fn(async (_plan: TerritoryImagePlan) => undefined);
+    const territory = makeTerritory({
+      name: 'Centro - N5',
+      boundary: [
+        { lat: -23.5, lng: -46.6 },
+        { lat: -23.5, lng: -46.59 },
+        { lat: -23.51, lng: -46.59 },
+      ],
+    });
+
+    await render(
+      <AssignmentPanel
+        territory={territory}
+        session={makeSession()}
+        api={api}
+        imageSharer={{ share }}
+      />,
+    );
+
+    const button = await screen.findByRole('button', { name: 'Compartilhar imagem' });
+    await act(async () => {
+      fireEvent.press(button);
+    });
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(share.mock.calls[0][0]).toMatchObject({
+      header: { leader: 'Dirigente: Bruno' },
+    });
+
+    share.mockRejectedValueOnce(new Error('TILE_ERROR'));
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Compartilhar imagem' }));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      SHARE_IMAGE_ERROR_MESSAGE,
+    );
   });
 });

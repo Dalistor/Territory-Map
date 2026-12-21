@@ -30,6 +30,7 @@ import {
   QuerySearchField,
   QuerySegmentedControl,
   QueryState,
+  ShareImageAction,
 } from '../components';
 import { colors, radius, spacing } from '../theme';
 import AssignmentPanel from './AssignmentPanel';
@@ -40,6 +41,10 @@ import BlocksScreen from './BlocksScreen';
 import type { BlocksScreenApi } from './BlocksScreen';
 import { formatDate } from './BlockWorkSection';
 import QuickDesignateSheet from './QuickDesignateSheet';
+import {
+  nativeTerritoryImageSharer,
+  type TerritoryImageSharer,
+} from '../../data/territory-image-sharer';
 
 /**
  * How many blocks the territory has, as the row says it. The count is what
@@ -206,6 +211,15 @@ export interface DesignationsScreenProps {
     territoryId: string,
     initialSegment?: TerritoryDetailSegment,
   ) => void;
+  /** Draws and shares the territory picture; the native one unless a test passes a fake. */
+  readonly imageSharer?: TerritoryImageSharer;
+}
+
+/** What the picture of a territory just handed out needs. */
+interface ShareTarget {
+  readonly territory: Territory;
+  readonly leaderName: string;
+  readonly startedAt: Date;
 }
 
 export function DesignationsScreen({
@@ -213,6 +227,7 @@ export function DesignationsScreen({
   api,
   fallbackCenter,
   onOpenTerritory,
+  imageSharer = nativeTerritoryImageSharer,
 }: DesignationsScreenProps): React.JSX.Element {
   const [territories, setTerritories] = useState<Territory[]>([]);
   // Whether a list has ever arrived. Only the first load replaces the screen
@@ -234,6 +249,12 @@ export function DesignationsScreen({
   // reason the detail is: the list reloads after every write.
   const [designatingTerritoryId, setDesignatingTerritoryId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Set with the notice after a quick designation, so it can offer the picture.
+  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
+  const clearNotice = useCallback(() => {
+    setNotice(null);
+    setShareTarget(null);
+  }, []);
   const [selectedTerritoryId, setSelectedTerritoryId] = useState<string | null>(null);
   // Which territory has a detail open and which of the two it is, by id rather
   // than by object: the list is reloaded after every write, and holding the
@@ -458,10 +479,23 @@ export function DesignationsScreen({
       {!isDetailOpen && errorBanner}
       {!isDetailOpen && notice !== null && (
         <View style={styles.notice}>
-          <Text accessible accessibilityLiveRegion="polite" style={styles.noticeText}>
-            {notice}
-          </Text>
-          <Button label="OK" variant="quiet" onPress={() => setNotice(null)} />
+          <View style={styles.noticeRow}>
+            <Text accessible accessibilityLiveRegion="polite" style={styles.noticeText}>
+              {notice}
+            </Text>
+            <Button label="OK" variant="quiet" onPress={clearNotice} />
+          </View>
+          {shareTarget !== null && (
+            <View style={styles.noticeShare}>
+              <ShareImageAction
+                territory={shareTarget.territory}
+                leaderName={shareTarget.leaderName}
+                startedAt={shareTarget.startedAt}
+                sharer={imageSharer}
+                variant="primary"
+              />
+            </View>
+          )}
         </View>
       )}
 
@@ -646,7 +680,7 @@ export function DesignationsScreen({
                           variant="quiet"
                           accessibilityLabel={`Designar ${territory.name}`}
                           onPress={() => {
-                            setNotice(null);
+                            clearNotice();
                             setSelectedTerritoryId(territory.id);
                             setDesignatingTerritoryId(territory.id);
                           }}
@@ -683,6 +717,11 @@ export function DesignationsScreen({
           onDesignated={publisherName => {
             setDesignatingTerritoryId(null);
             setNotice(`${designatingTerritory.name} designado a ${publisherName}.`);
+            setShareTarget({
+              territory: designatingTerritory,
+              leaderName: publisherName,
+              startedAt: new Date(),
+            });
             load();
           }}
         />
@@ -778,15 +817,21 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   notice: {
-    alignItems: 'center',
     backgroundColor: colors.successSurface,
     borderColor: colors.successBorder,
     borderRadius: radius.sm,
     borderWidth: 1,
-    flexDirection: 'row',
     margin: spacing.md,
     marginBottom: 0,
     paddingLeft: spacing.md,
+  },
+  noticeRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  noticeShare: {
+    paddingBottom: spacing.sm,
+    paddingRight: spacing.md,
   },
   noticeText: {
     color: colors.successText,

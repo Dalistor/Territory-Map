@@ -26,7 +26,11 @@ import {
 } from '../../domain/assignment';
 import type { Assignment, Publisher, Territory } from '../../domain/models';
 import type { AssignmentUpdatePayload } from '../../data/api-client';
-import { Button, QueryState } from '../components';
+import {
+  nativeTerritoryImageSharer,
+  type TerritoryImageSharer,
+} from '../../data/territory-image-sharer';
+import { Button, QueryState, ShareImageAction } from '../components';
 import { colors, radius, shadows, spacing, touchTarget } from '../theme';
 import { formatDate } from './BlockWorkSection';
 import { PublisherPicker } from './PublisherPicker';
@@ -73,6 +77,8 @@ export interface AssignmentPanelProps {
    * territory detail already names it in its summary, so it turns this off.
    */
   readonly showTitle?: boolean;
+  /** Draws and shares the territory picture; the native one unless a test passes a fake. */
+  readonly imageSharer?: TerritoryImageSharer;
 }
 
 const GENERIC_ERROR_MESSAGE = 'Não foi possível completar a operação.';
@@ -157,6 +163,7 @@ export function AssignmentPanel({
   onChanged,
   scrollable = true,
   showTitle = true,
+  imageSharer = nativeTerritoryImageSharer,
 }: AssignmentPanelProps): React.JSX.Element {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [publishers, setPublishers] = useState<Publisher[]>([]);
@@ -171,6 +178,8 @@ export function AssignmentPanel({
   const [editStartedAt, setEditStartedAt] = useState<Date>(new Date());
   const [editCompletedAt, setEditCompletedAt] = useState<Date>(new Date());
   const [editReopen, setEditReopen] = useState(false);
+  // Set when this panel just designated: the share action then leads the card.
+  const [justDesignated, setJustDesignated] = useState(false);
   const [isPickingStartDate, setIsPickingStartDate] = useState(false);
   const [isPickingEndDate, setIsPickingEndDate] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -302,8 +311,10 @@ export function AssignmentPanel({
       return;
     }
     const publisherId = selectedPublisherId;
-    const designate = () =>
-      writeThenRefresh(() => api.designate(territory.id, publisherId));
+    const designate = async () => {
+      await writeThenRefresh(() => api.designate(territory.id, publisherId));
+      setJustDesignated(true);
+    };
 
     if (open === null) {
       runGuarded(designate);
@@ -473,6 +484,15 @@ export function AssignmentPanel({
                     onPress={() => openEditModal(open)}
                   />
                 </View>
+              )}
+              {!isCampaignAssignment(open) && open.publisher !== null && (
+                <ShareImageAction
+                  territory={territory}
+                  leaderName={open.publisher.name}
+                  startedAt={open.startedAt}
+                  sharer={imageSharer}
+                  variant={justDesignated ? 'primary' : 'secondary'}
+                />
               )}
             </View>
           )}

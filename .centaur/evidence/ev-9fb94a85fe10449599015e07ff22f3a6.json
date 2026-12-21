@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "ev-9fb94a85fe10449599015e07ff22f3a6",
+  "contract": "compartilhar-designacao@1",
+  "rule": "SHR-03",
+  "contract_hash": "3fa8adec4ef15ca9ce8b7744ae37577367185a9030f38f0dc5b58ee3b47a4437",
+  "method": "test",
+  "command": [
+    "npm",
+    "--prefix",
+    "admin",
+    "exec",
+    "--",
+    "vitest",
+    "run",
+    "src/renderer/map/territoryImage.test.ts",
+    "src/renderer/screens/DesignationsScreen.test.tsx",
+    "src/main/ipc-handlers.test.ts"
+  ],
+  "result": "failed",
+  "exit_code": 1,
+  "at": "2026-12-21T13:39:27.085316+00:00",
+  "revision": "f80f37afdac28577f29a1000e89005987f761148",
+  "summary": "Canais copy/save: save cancelado não grava, confirmado grava; copy usa clipboard",
+  "reference": "Comando executado no checkout; saída exibida no terminal",
+  "files": {
+    "admin/src/main/index.ts": "812667c7f720b48ebac788b6a441f4f5cd2a332340b2a04f0c21cd4e21a9f343",
+    "admin/src/main/ipc-handlers.test.ts": "05afc70db96f84c134b12f4a42cf1f5b182d8e2012b8b9672c0bf2ec3f0ff50f",
+    "admin/src/main/ipc-handlers.ts": "2a10a4ef03bf41929f751b314d52469173e09d890319982c11b82e114d416245",
+    "admin/src/preload/index.ts": "1182c4c2d1f58935e5fbef0124eeb34362f0e3be09be734bde5de00859228da1",
+    "admin/src/renderer/map/territoryImage.test.ts": "0931468042c7881104b48831a95284348ce004002c5e118dba61a7e69c8ea3b5",
+    "admin/src/renderer/map/territoryImage.ts": "582fc588c2848489c774b260bc6feb057b56827d1dfd3ac23132a45ce63800f4",
+    "admin/src/renderer/screens/DesignationsScreen.test.tsx": "34b18207e93e4468b0ae2cf8fb180c65ac44fec0059697489ac97f3d41d05c5c",
+    "admin/src/renderer/screens/TerritoryDetailDialog.tsx": "8e2a5502d95b13a16819461cde8b456f66421710fa0f4658a8f350f1846f0e48",
+    "admin/src/shared/ipc-contract.ts": "b5893d5153228659108782c856da14e6af5dafd45ce79dcb29890cafadaae37e"
+  },
+  "sources_stable": true
+}

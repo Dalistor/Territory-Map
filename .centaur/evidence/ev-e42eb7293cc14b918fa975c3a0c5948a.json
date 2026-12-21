@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "ev-e42eb7293cc14b918fa975c3a0c5948a",
+  "contract": "compartilhar-designacao@1",
+  "rule": "SHR-02",
+  "contract_hash": "3fa8adec4ef15ca9ce8b7744ae37577367185a9030f38f0dc5b58ee3b47a4437",
+  "method": "inspection",
+  "result": "passed",
+  "at": "2026-12-21T13:39:38.909548+00:00",
+  "revision": "f80f37afdac28577f29a1000e89005987f761148",
+  "summary": "PNG real gerado por generateTerritoryImage em Electron oculto com tiles OSM (Londrina, contorno + 4 quadras) e inspecionado pelo coordenador: cabeçalho \"Território 5 · Centro\", \"Dirigente: Maria Silva · Início: 21/12/2026\", quadras 1-4 legíveis e nenhuma cortada, \"© OpenStreetMap\" visível.",
+  "reference": ".centaur/tmp/territorio-exemplo.png (1200x996); script temporário de esbuild+electron apagado após a captura. Limitação: dados de exemplo, não território real da congregação.",
+  "files": {
+    "admin/src/renderer/map/territoryImage.ts": "582fc588c2848489c774b260bc6feb057b56827d1dfd3ac23132a45ce63800f4"
+  }
+}

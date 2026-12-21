@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "ev-9dfaba7eadca4de18512b59ebf8c865e",
+  "contract": "compartilhar-designacao@1",
+  "rule": "SHR-05",
+  "contract_hash": "3fa8adec4ef15ca9ce8b7744ae37577367185a9030f38f0dc5b58ee3b47a4437",
+  "method": "test",
+  "command": [
+    "npm",
+    "--prefix",
+    "admin-app",
+    "test",
+    "--",
+    "src/domain/territoryImage.test.ts",
+    "src/presentation/screens/AssignmentPanel.test.tsx",
+    "src/presentation/screens/DesignationsScreen.test.tsx"
+  ],
+  "result": "passed",
+  "exit_code": 0,
+  "at": "2026-12-21T13:49:01.954240+00:00",
+  "revision": "f80f37afdac28577f29a1000e89005987f761148",
+  "summary": "Android: falha do sharer mostra o alerta de conexão; nativo rejeita TILE_ERROR sem gravar",
+  "reference": "Comando executado no checkout; saída exibida no terminal",
+  "files": {
+    "admin-app/android/app/src/main/java/com/territorymapadmin/TerritoryImageModule.kt": "eb48b2eb54621cddc055f2ae32a192c6327454174696b600e87fc11aeb459746",
+    "admin-app/src/data/territory-image-sharer.ts": "45e307601af754fe7f21e2e66565dfeba44367c559b2497a13cc001489429391",
+    "admin-app/src/domain/territoryImage.test.ts": "053290928d92da156c9b921dc198939cd1b986314ef6187b729404fc8953fbe5",
+    "admin-app/src/domain/territoryImage.ts": "17b8969da2ca7fd20220aff25780c923f10d9be97e3c0d2a27178aee83f5b24d",
+    "admin-app/src/presentation/components/ShareImageAction.tsx": "3ff4475aee099ec9d90262ba3a4948769bcf5668c89e762e2ad1d7acdffb7e42",
+    "admin-app/src/presentation/screens/AssignmentPanel.test.tsx": "3fc57fe936f5da112e5af6a6026fafcf2919c3e05325053bf93d8c5fdb3de98b",
+    "admin-app/src/presentation/screens/AssignmentPanel.tsx": "56db483815d343de252446499d30fe0036cb458f1b1f34a5565c1f9ce707f4f5",
+    "admin-app/src/presentation/screens/DesignationsScreen.test.tsx": "f64f98b81825f5b1aac44c5e46656cfad0eadcd045c69d702335a2a89e2da222",
+    "admin-app/src/presentation/screens/DesignationsScreen.tsx": "635d246672f0db5abe2b9ce84edd4b1e8d59f0d742ff2feeea835e57b771b42e",
+    "admin/src/renderer/map/territoryImage.ts": "582fc588c2848489c774b260bc6feb057b56827d1dfd3ac23132a45ce63800f4",
+    "admin/src/renderer/screens/TerritoryDetailDialog.tsx": "8e2a5502d95b13a16819461cde8b456f66421710fa0f4658a8f350f1846f0e48"
+  },
+  "sources_stable": true
+}
