@@ -31,13 +31,13 @@
         }
       ],
       "evidence": [
-        "ev-18d84a0aaebf404cb6f654fd2b360ccb",
-        "ev-b05b055f13e341d694f7bf9bbcc62fae"
+        "ev-5657cc397340402b846219cc146ce913"
       ],
       "delivery": {
-        "stage": "local",
-        "reference": "cópia de trabalho na branch main, sem commit (master/0019, master/0020)",
-        "at": "2026-12-21"
+        "stage": "integrated",
+        "reference": "main: b9ec209 (master/0019, admin desktop), ffc8b7d (master/0020, admin-app 1.1.13 publicado)",
+        "at": "2026-12-23",
+        "revision": "ffc8b7da4a930120fa9ef9302f73ac699e19a004"
       },
       "specs": [
         "master/0019",
@@ -74,14 +74,13 @@
         }
       ],
       "evidence": [
-        "ev-6095d5d78f264534a141502c47727da2",
-        "ev-24f5b14727224dc1bc7cf590d579af3c",
-        "ev-0a19048493934715946f4db2193b056a"
+        "ev-c79320f246dd4eb2b0f8cb010f303a70"
       ],
       "delivery": {
-        "stage": "local",
-        "reference": "cópia de trabalho na branch main, sem commit (master/0019, master/0020)",
-        "at": "2026-12-21"
+        "stage": "integrated",
+        "reference": "main: b9ec209 (master/0019, admin desktop), ffc8b7d (master/0020, admin-app 1.1.13 publicado)",
+        "at": "2026-12-23",
+        "revision": "ffc8b7da4a930120fa9ef9302f73ac699e19a004"
       },
       "specs": [
         "master/0019",
@@ -124,12 +123,13 @@
         }
       ],
       "evidence": [
-        "ev-643d7fb947a0415daa0bf488b881b49a"
+        "ev-4c838bae55634f959e7336a7773c7ea4"
       ],
       "delivery": {
-        "stage": "local",
-        "reference": "cópia de trabalho na branch main, sem commit (master/0019)",
-        "at": "2026-12-21"
+        "stage": "integrated",
+        "reference": "main: b9ec209 (master/0019, admin desktop)",
+        "at": "2026-12-23",
+        "revision": "b9ec2093925421f432d751adf19b2d2bbfca3702"
       },
       "specs": [
         "master/0019"
@@ -159,12 +159,13 @@
         }
       ],
       "evidence": [
-        "ev-fa9aae195d644635b3cd199d8070a802"
+        "ev-33f52415e8044f47b5103b93ca151e8e"
       ],
       "delivery": {
-        "stage": "local",
-        "reference": "cópia de trabalho na branch main, sem commit (master/0020)",
-        "at": "2026-12-21"
+        "stage": "integrated",
+        "reference": "main: ffc8b7d (master/0020, admin-app 1.1.13 publicado)",
+        "at": "2026-12-23",
+        "revision": "ffc8b7da4a930120fa9ef9302f73ac699e19a004"
       },
       "specs": [
         "master/0020"
@@ -200,13 +201,13 @@
         }
       ],
       "evidence": [
-        "ev-128e23ca6e8a48ccbcf0a4868e59d708",
-        "ev-9dfaba7eadca4de18512b59ebf8c865e"
+        "ev-9cc3b3e6f2c64ba3855452826dfb5eef"
       ],
       "delivery": {
-        "stage": "local",
-        "reference": "cópia de trabalho na branch main, sem commit (master/0019, master/0020)",
-        "at": "2026-12-21"
+        "stage": "integrated",
+        "reference": "main: b9ec209 (master/0019, admin desktop), ffc8b7d (master/0020, admin-app 1.1.13 publicado)",
+        "at": "2026-12-23",
+        "revision": "ffc8b7da4a930120fa9ef9302f73ac699e19a004"
       },
       "specs": [
         "master/0019",

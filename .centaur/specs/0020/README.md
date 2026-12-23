@@ -1,7 +1,7 @@
 # [0020] App admin Android: compartilhar a imagem do território designado
 
 **Data:** 2026-12-21
-**Status:** Em revisão
+**Status:** Concluída
 **Escopo:** master
 **Responsável:** dalistor
 **Contrato:** compartilhar-designacao@1
@@ -106,6 +106,8 @@ produto aberta.
   Evidências: SHR-01 ev-b05b055f…, SHR-02 ev-0a190484…, SHR-04 ev-fa9aae19…, SHR-05 ev-9dfaba7e….
 - **Não verificado (sem JDK 17):** compilação do Kotlin, build do APK, visual da imagem, folha de
   compartilhamento e envio pelo WhatsApp: ficam para o dev num aparelho. Entrega `local`, sem commit.
+
+- 2026-12-23: integrada na `main` (ffc8b7d). O CI compilou o Kotlin e publicou o admin-app 1.1.13 (113). Validador de conclusão ok. Pendente só a verificação manual do dev no aparelho, via atualização automática.
 
 ## Checklist de conclusão
 - [x] Task 01 — Enquadramento e legenda da imagem no domínio

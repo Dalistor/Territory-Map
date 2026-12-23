@@ -1,7 +1,7 @@
 # [0019] Admin desktop: copiar ou salvar a imagem do território designado
 
 **Data:** 2026-12-21
-**Status:** Em revisão
+**Status:** Concluída
 **Escopo:** master
 **Responsável:** dalistor
 **Contrato:** compartilhar-designacao@1
@@ -102,6 +102,8 @@ offscreen + `capturePage`) é escolha do executor; registrar a escolha e o motiv
   (`.centaur/tmp/territorio-exemplo.png`).
 - Pendente (verificação manual do dev): ver a faixa rodando no `npm run dev`, colar no WhatsApp
   Web/Desktop e salvar o PNG. Entrega `local` (sem commit): integração depende de autorização de commit.
+
+- 2026-12-23: integrada na `main` (b9ec209). Validador de conclusão ok. Pendente só a verificação manual do dev: colar no WhatsApp e salvar o PNG.
 
 ## Checklist de conclusão
 - [x] Task 01 — Canais de copiar e salvar PNG no main

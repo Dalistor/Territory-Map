@@ -22,8 +22,8 @@ Planejamentos de implementações complexas, decompostos em tasks para subagente
 | [0016](0016/README.md) | Atualização automática in-app dos apps Android via VPS | 2026-10-09 | Concluída | 8 tasks |
 | [0017](0017/README.md) | Campanhas: vários territórios designados a vários publicadores | 2026-10-22 | Concluída | 9 tasks |
 | [0018](0018/README.md) | Polimento de layout, UX e UI dos três clientes | 2026-10-22 | Em revisão | 4 tasks |
-| [0019](0019/README.md) | Admin desktop: copiar ou salvar a imagem do território designado | 2026-12-21 | Em revisão | 2 tasks |
-| [0020](0020/README.md) | App admin Android: compartilhar a imagem do território designado | 2026-12-21 | Em revisão | 2 tasks |
+| [0019](0019/README.md) | Admin desktop: copiar ou salvar a imagem do território designado | 2026-12-21 | Concluída | 2 tasks |
+| [0020](0020/README.md) | App admin Android: compartilhar a imagem do território designado | 2026-12-21 | Concluída | 2 tasks |
 
 ---
 
